@@ -1,0 +1,126 @@
+# AGENTS.md — 漫画书架「网站仓库」的 agent 操作手册
+
+> 这份文件给任何 AI 编程 agent（Copilot CLI、Codex、Claude Code、Cursor…）读。
+> **本仓库是网站仓库，不是内容生产仓库。**
+
+## 这个 repo 是什么
+
+`comic-webisite` 是给小孩看的漫画书阅读站的**站点本体 + 线上资产 + Azure 部署运维**，
+已部署到 <https://comicreader199280-cn-fwa9hjdpdpbkdpb0.b02.azurefd.net/>。
+
+内容生产（主题 → 主大纲 → 单本分镜 → image-2 生成 → PNG 母版 → 人工 review）
+在上游仓库 [`Alanjiao1988/comic`](https://github.com/Alanjiao1988/comic) 的
+`scripts/comic_factory/` 工厂里做，**不要在本仓库里做**。
+
+## 🛑 硬性规则（违反就是 bug）
+
+1. **本仓库不生成图片**。用户说「再画一本 / 重画封面 / 第 3 页重生成」时，
+   告诉他这要去上游 `Alanjiao1988/comic` 跑 `scripts/comicbook.py`，
+   本仓库只接收 review 通过之后的 JPG / PDF 产物。
+2. **不要把 PNG 母版 commit 进来**。阅读器 `IMAGE_EXTENSION = 'jpg'`，只请求
+   `.jpg`；PNG 有 3 GB，留在上游。`.gitignore` 已挡掉
+   `site/assets/**/*.png`，唯一例外是 PWA 图标
+   `site/assets/seven-wonders/voyage/cover.png`。**不要为了「方便」去掉这条规则。**
+3. **`app.js` 里的页数必须和磁盘上真实的 `page-NN.jpg` 数量一致**。
+   改完跑一次一致性检查（见下）再部署，页数写多了线上会出 404 白页。
+4. **部署前必须先本地预览**（`cd site; python -m http.server 5176`），
+   确认书架和新书能正常翻页。
+5. **默认用增量部署**（`-IncludePaths`），不要动不动全量重传 900 MB
+   并 purge `/*`。全量部署只在改了站点骨架（index/app/styles/sw/manifest）
+   或大批量资产时才做。
+6. **不要 commit 任何密钥**。`az` 登录态、订阅信息都走本机 CLI，不进仓库。
+
+## 目录布局
+
+```
+site/
+├── index.html            书架 + 阅读器外壳
+├── app.js                ★ LIBRARY 书目数据 + 阅读器逻辑（新增书要改这里）
+├── styles.css
+├── sw.js                 Service Worker（改缓存策略要顺手升版本号）
+├── manifest.webmanifest  PWA
+├── 404.html
+└── assets/<series>/
+    ├── <book>/cover.jpg、page-01.jpg … page-NN.jpg、storyboard.json、PREVIEW.md
+    └── pdf/<book>.pdf
+
+scripts/
+├── sync-azure.ps1              部署（先自修 → 上传 → purge → 健康检查）
+├── check-azure.ps1             只做 HTTP / 配置体检
+├── runbook-azure-health.ps1    配置漂移检测 + -Repair 自修
+└── automation/
+    ├── Repair-StorageHealth.ps1     Azure Automation 每小时跑的 runbook 源码
+    └── Setup-AutomationAccount.ps1  幂等部署上面那个 runbook
+```
+
+## 标准流程：上架 / 更新一本书
+
+```powershell
+# 1) 从上游仓库拿 review 通过的产物（只要 jpg + pdf）
+#    -> site/assets/<series>/<book>/cover.jpg, page-01.jpg ...
+#    -> site/assets/<series>/pdf/<book>.pdf
+
+# 2) 改 site/app.js：在对应 series 的 books[] 里加/改 book 块
+#    { id, title, subtitle?, cover: './assets/<series>/<book>/cover.jpg',
+#      pdf: './assets/<series>/pdf/<book>.pdf',
+#      pages: pagesWithCover('./assets/<series>/<book>/cover.jpg', '<book>', <N>, '<series>') }
+#    并同步 LIBRARY.updatedAt
+
+# 3) 一致性自检：app.js 声明的页数 == 磁盘 page-NN.jpg 数量
+Get-ChildItem site\assets\<series>\<book> -Filter 'page-*.jpg' | Measure-Object
+
+# 4) 本地预览
+cd site; python -m http.server 5176      # http://localhost:5176
+
+# 5) 增量部署
+.\scripts\sync-azure.ps1 -IncludePaths "app.js" "assets/<series>/<book>" "assets/<series>/pdf/<book>.pdf"
+```
+
+## 撤下一本书
+
+```powershell
+# 1) 删 app.js 里的 book 块（必要时整个 series 块）
+# 2) 删线上 blob（upload-batch 只上传不删除，必须手动删）
+az storage blob delete-batch --account-name comicreader199280 --auth-mode login `
+  --source '$web' --pattern "assets/<series>/<book>/*"
+# 3) 重新部署 app.js 并 purge
+.\scripts\sync-azure.ps1 -IncludePaths "app.js" -PurgePaths "/*"
+```
+
+## Azure 事实表
+
+| 项 | 值 |
+|---|---|
+| Resource group | `comic` |
+| Location | `eastasia` |
+| Storage account | `comicreader199280` |
+| 容器 | `$web`（Static Website） |
+| Front Door profile / endpoint | `comicreader-afd` / `comicreader199280-cn` |
+| 主入口 | `https://comicreader199280-cn-fwa9hjdpdpbkdpb0.b02.azurefd.net/` |
+| 直连 origin | `https://comicreader199280.z7.web.core.windows.net/` |
+| Automation Account | `comic-auto`（每小时跑 `Repair-StorageHealth`） |
+
+## 关键运维约束
+
+1. **`sync-azure.ps1` 用 `az storage blob upload-batch`：只上传、不删除。**
+   删内容必须显式 `delete-batch`。
+2. **配置会被中央治理翻掉**（`MCAPSGov-AutomationApp` 把 `publicNetworkAccess`
+   改成 `Disabled`）。不申请 policy exemption，靠两层自愈：Automation Account
+   每小时自修 + 每次部署前 `runbook-azure-health.ps1 -Repair` 预检自修。
+3. **第一次部署报 “request may be blocked by network rules”**：等 30 秒重试，
+   是自修后的传播延迟。手工应急：
+   `pwsh scripts/runbook-azure-health.ps1 -Repair -PurgeFrontDoorOnRepair`。
+4. **直连 `*.z7.web.core.windows.net` 探测失败只是警告**，部分网络会连接重置；
+   Front Door 入口失败才是真失败。
+5. **Front Door 有缓存**：只改了 `app.js` 却看不到变化，先确认 purge 路径覆盖到了
+   改动文件（增量部署会按上传文件自动生成 purge 路径）。
+
+## 用户经常会问的事 — 直接照做
+
+| 用户说 | 你做什么 |
+|---|---|
+| 「书架上少了一本 / 页数不对」 | 对 `app.js` 的页数和 `site/assets/.../page-*.jpg` 做一致性检查，修 `app.js` 后增量部署 |
+| 「换个配色 / 调阅读器交互」 | 改 `site/styles.css`、`site/app.js`，本地预览后全量或按文件增量部署 |
+| 「网站打不开 / 图裂了」 | 先 `.\scripts\check-azure.ps1`，再 `pwsh scripts/runbook-azure-health.ps1 -Repair` |
+| 「上线新书」 | 走上面「标准流程」，产物来自上游仓库 |
+| 「再画一本 / 重画某页」 | **不在本仓库做**，引导到上游 `Alanjiao1988/comic` |
