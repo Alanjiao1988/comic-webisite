@@ -1,0 +1,56 @@
+name: Deploy site to GitHub Pages
+
+# Publishing to Azure is blocked: MCAPS policy force-writes the storage
+# account's publicNetworkAccess to 'Disabled', so `az storage blob ...` is
+# rejected and sync-azure.ps1 cannot upload. GitHub Pages restores a working
+# publish path — pushing to main is the deploy.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - '.github/workflows/deploy-pages.yml'
+      - '.github/scripts/verify-site.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Never let two deploys race; let an in-flight one finish so a half-uploaded
+# site is never published.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify every asset app.js references actually exists
+        run: node .github/scripts/verify-site.mjs site
+
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Disable Jekyll processing
+        run: touch site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
