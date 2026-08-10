@@ -32,6 +32,8 @@ function loadLibrary(appJsPath) {
     cover,
     ...pagePaths(folder, count, series),
   ];
+  const PDF_SITE = 'https://alanjiao1988.github.io/comic-pdf/';
+  const pdfUrl = (series, book) => `${PDF_SITE}pdf/${series}/${book}.pdf`;
 
   const body = match[0].replace(/^const LIBRARY = /, '').replace(/;$/, '');
   // eslint-disable-next-line no-eval
@@ -51,11 +53,21 @@ const warnings = [];
 const library = loadLibrary(path.join(siteDir, 'app.js'));
 
 // --- 1. every referenced file must exist ------------------------------------
+// PDFs are hosted separately (Alanjiao1988/comic-pdf) to stay under the Pages
+// 1 GB cap, so book.pdf is an absolute URL rather than a repo path. We cannot
+// check the bytes from here, but we can enforce the canonical shape so a typo
+// in a series/book slug is still caught.
+const PDF_BASE = 'https://alanjiao1988.github.io/comic-pdf/pdf/';
 const referenced = new Set();
 for (const series of library.series) {
   for (const book of series.books) {
-    const refs = [...(book.pages ?? []), book.cover, book.pdf].filter(Boolean);
-    for (const ref of refs) {
+    if (book.pdf) {
+      const expected = `${PDF_BASE}${series.id}/${book.id}.pdf`;
+      if (book.pdf !== expected) {
+        errors.push(`${series.id}/${book.id}: pdf URL is "${book.pdf}", expected "${expected}"`);
+      }
+    }
+    for (const ref of [...(book.pages ?? []), book.cover].filter(Boolean)) {
       referenced.add(path.normalize(ref.replace(/^\.\//, '')));
     }
   }

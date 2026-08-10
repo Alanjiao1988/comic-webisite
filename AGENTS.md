@@ -43,7 +43,7 @@ site/
 ├── 404.html
 └── assets/<series>/
     ├── <book>/cover.jpg、page-01.jpg … page-NN.jpg、storyboard.json、PREVIEW.md
-    └── pdf/<book>.pdf
+    （PDF 已迁出，见 comic-pdf 仓库）
 
 .github/
 ├── workflows/deploy-pages.yml   ★ 发布流水线：verify → deploy 到 GitHub Pages
@@ -63,11 +63,11 @@ scripts/                          ⚠️ 旧 Azure 运维脚本，已停用，�
 ```powershell
 # 1) 从上游仓库拿 review 通过的产物（只要 jpg + pdf）
 #    -> site/assets/<series>/<book>/cover.jpg, page-01.jpg ...
-#    -> site/assets/<series>/pdf/<book>.pdf
+#    PDF 不放本仓库 -> 传到 Alanjiao1988/comic-pdf
 
 # 2) 改 site/app.js：在对应 series 的 books[] 里加/改 book 块
 #    { id, title, subtitle?, cover: './assets/<series>/<book>/cover.jpg',
-#      pdf: './assets/<series>/pdf/<book>.pdf',
+#      pdf: pdfUrl('<series>', '<book>'),   // 指向 comic-pdf 站，别写成本地路径
 #      pages: pagesWithCover('./assets/<series>/<book>/cover.jpg', '<book>', <N>, '<series>') }
 #    并同步 LIBRARY.updatedAt
 
@@ -95,16 +95,24 @@ GitHub Pages 每次发布整个 `site/` 快照，**不需要**单独去删远端
 1. **发布 = `git push` 到 `main`**。不要再去碰 `scripts/sync-azure.ps1`——
    那是旧 Azure 路径，且**已经被治理策略堵死**（见下）。
 2. **CI 有硬门禁**，`.github/scripts/verify-site.mjs` 不过就发不出去：
-   引用缺失、页数对不上、孤儿资源、超 1 GB。**不要为了让它过而放宽检查**，
-   它拦住的正是历史上真出过的事故（`kalinga-ashoka` 整本丢失）。
-3. **⚠️ 体积天花板**：GitHub Pages 已发布站点上限 **1 GB**，当前 **845 MB（83%）**，
-   大约还能再加 **9 本**。超 85% CI 会告警。真顶到了就二选一：
-   不发 PDF（省 444 MB），或换 Cloudflare Pages（20,000 文件 / 单文件 25 MiB，余量极大）。
-4. **站点必须保持全相对路径**。它挂在项目站子路径 `/comic-webisite/` 下，
+   引用缺失、页数对不上、孤儿资源、PDF URL 拼错、超 1 GB。
+   **不要为了让它过而放宽检查**，它拦住的正是历史上真出过的事故
+   （`kalinga-ashoka` 整本丢失）。
+3. **⚠️ 体积天花板**：GitHub Pages 已发布站点上限 **1 GB**，当前 **467 MB（46%）**，
+   按每本 ~10 MB 算大约还能再加 **50+ 本**。超 85% CI 会告警。
+   真顶到了就换 Cloudflare Pages（20,000 文件 / 单文件 25 MiB，余量极大）。
+4. **PDF 不进本仓库**。合订本在独立仓库
+   [`Alanjiao1988/comic-pdf`](https://github.com/Alanjiao1988/comic-pdf)
+   （378 MB，正是它把本仓库从 83% 压到 46% 的）。
+   `app.js` 里必须写 `pdf: pdfUrl('<series>', '<book>')`，
+   **不要**改回 `'./assets/.../pdf/...'` —— CI 会拦，而且会把配额吃回去。
+   新书的 PDF 传到那个仓库，两边 slug 必须一致。
+5. **站点必须保持全相对路径**。它挂在项目站子路径 `/comic-webisite/` 下，
    靠的是 `./assets/...`、`register('./sw.js')`、`APP_SHELL` 用 `./`、
    以及 `sw.js` 用 `pathname.includes('/assets/')` 而不是绝对前缀。
    **任何一处改成以 `/` 开头的绝对路径都会当场把线上站点打挂。**
-5. **旧 Azure 站点仍然活着但已停更**，见 README「旧 Azure 站点怎么处理」。
+   （`pdf:` 是有意的例外——它是跨站绝对 URL。）
+6. **旧 Azure 站点仍然活着但已停更**，见 README「旧 Azure 站点怎么处理」。
    `scripts/*.ps1` 仅存档；`runbook-azure-health.ps1`（只读）还能体检旧站。
    RG `comic` 上有 `CanNotDelete` 锁 `comic-protect`。
 
@@ -120,3 +128,7 @@ GitHub Pages 每次发布整个 `site/` 快照，**不需要**单独去删远端
 | 「网站打不开 / 图裂了」 | 先看 Actions 里最近一次 deploy 是否成功，再看 `verify` job 的报错；旧 Azure 站的 404 与此无关 |
 | 「Azure 那边还要留着吗」 | 见 README「旧 Azure 站点怎么处理」：确认家人都切到新地址后再拆，能省 AFD Premium 的钱 |
 | 「再画一本 / 重画某页」 | **不在本仓库做**，引导到上游 `Alanjiao1988/comic` |
+
+
+
+
