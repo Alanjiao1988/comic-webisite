@@ -1,0 +1,17 @@
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+*.log
+.env
+.env.*
+
+.cache/
+tmp/
+temp/
+
+# PNG 原图（母版）留在内容生产仓库 Alanjiao1988/comic，
+# 本仓库只跟踪线上阅读器实际加载的 JPG / PDF。
+# 例外：PWA manifest 图标。
+site/assets/**/*.png
+!site/assets/seven-wonders/voyage/cover.png
