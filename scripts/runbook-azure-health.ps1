@@ -9,6 +9,11 @@
     1. Storage account `publicNetworkAccess` flipped to `Disabled`
        (most common cause; observed in production 2026-05-21 — Defender /
        Azure Policy auto-remediation is the prime suspect).
+       NOTE: once the Front Door origin is wired up over a *shared private
+       link*, `Disabled` becomes the expected steady state — MCAPS
+       `Azure_Security_Baseline` rewrites the property to `Disabled` on every
+       write, so "repairing" it is futile. The script detects the private link
+       topology and treats it as healthy instead of failing forever.
     2. Storage account `networkRuleSet.defaultAction` flipped from `Allow`
        to `Deny` (similar cause; also kills AFD origin pulls).
     3. Static website serving disabled or pointed at the wrong index/404 doc.
@@ -96,6 +101,40 @@ function Invoke-JsonAz {
 }
 
 # ---------------------------------------------------------------------------
+# Front Door origin topology: does AFD reach the storage origin over a
+# shared private link? If so, `publicNetworkAccess=Disabled` is the *expected*
+# state, not drift, and trying to "repair" it is futile (see Test-StorageNetwork).
+# ---------------------------------------------------------------------------
+
+function Get-AfdUsesPrivateLinkOrigin {
+  if ([string]::IsNullOrWhiteSpace($FrontDoorProfileName)) { return $false }
+  try {
+    $groups = Invoke-JsonAz @(
+      "afd", "origin-group", "list",
+      "--resource-group", $ResourceGroup,
+      "--profile-name", $FrontDoorProfileName,
+      "--query", "[].name"
+    )
+    foreach ($group in @($groups)) {
+      $origins = Invoke-JsonAz @(
+        "afd", "origin", "list",
+        "--resource-group", $ResourceGroup,
+        "--profile-name", $FrontDoorProfileName,
+        "--origin-group-name", $group,
+        "--query", "[].{host:hostName, spl:sharedPrivateLinkResource}"
+      )
+      foreach ($origin in @($origins)) {
+        if ($origin.spl -and $origin.host -like "$StorageAccountName.*") { return $true }
+      }
+    }
+  }
+  catch {
+    Write-Verbose "Could not determine AFD origin topology: $_"
+  }
+  return $false
+}
+
+# ---------------------------------------------------------------------------
 # Storage account: publicNetworkAccess + networkRuleSet.defaultAction
 # ---------------------------------------------------------------------------
 
@@ -111,9 +150,18 @@ function Test-StorageNetwork {
 
   $needsRepair = $false
   if ($account.publicNetworkAccess -ne "Enabled") {
-    Add-Finding -Severity ($Repair ? 'warn' : 'fail') -Check "storage.publicNetworkAccess" `
-      -Message "is '$($account.publicNetworkAccess)', expected 'Enabled'."
-    $needsRepair = $true
+    if ($script:AfdPrivateLinkOrigin) {
+      # Front Door pulls from the origin over a shared private link, so public
+      # network access is not required to serve the site. Governance policy
+      # (MCAPS Azure_Security_Baseline) force-writes this to 'Disabled' anyway.
+      Add-Finding -Severity 'ok' -Check "storage.publicNetworkAccess" `
+        -Message "'$($account.publicNetworkAccess)' — expected: AFD reaches the origin over a shared private link. Public data-plane access (deploys) is blocked; see README 'Deploy path'."
+    }
+    else {
+      Add-Finding -Severity ($Repair ? 'warn' : 'fail') -Check "storage.publicNetworkAccess" `
+        -Message "is '$($account.publicNetworkAccess)', expected 'Enabled'."
+      $needsRepair = $true
+    }
   } else {
     Add-Finding -Severity 'ok' -Check "storage.publicNetworkAccess" -Message "Enabled."
   }
@@ -141,10 +189,25 @@ function Test-StorageNetwork {
       Add-Finding -Severity 'fail' -Check "storage.repair" -Message "az storage account update failed."
       return
     }
-    Add-Finding -Severity 'fixed' -Check "storage.network" `
-      -Message "publicNetworkAccess=Enabled, defaultAction=Allow re-applied."
-    # consumers may want to purge AFD cache after this
-    $script:NeedsAfdPurge = $true
+
+    # Never trust the write: Azure Policy can silently mutate the payload, so a
+    # successful `az` exit code does NOT mean the value landed. Read it back.
+    $after = Invoke-JsonAz @(
+      "storage", "account", "show",
+      "--name", $StorageAccountName,
+      "--resource-group", $ResourceGroup,
+      "--query", "{publicNetworkAccess:publicNetworkAccess, defaultAction:networkRuleSet.defaultAction}"
+    )
+    $stuck = ($after.publicNetworkAccess -eq "Enabled") -and ($after.defaultAction -eq "Allow")
+    if ($stuck) {
+      Add-Finding -Severity 'fixed' -Check "storage.network" `
+        -Message "publicNetworkAccess=Enabled, defaultAction=Allow re-applied."
+      $script:NeedsAfdPurge = $true
+    }
+    else {
+      Add-Finding -Severity 'fail' -Check "storage.network" `
+        -Message "repair did not stick — still publicNetworkAccess='$($after.publicNetworkAccess)', defaultAction='$($after.defaultAction)'. A governance policy is rewriting the value on write; a policy exemption is required."
+    }
   }
 }
 
@@ -303,6 +366,14 @@ Write-Host ""
 
 $script:NeedsAfdPurge = $false
 
+# Detect the origin topology first — it decides whether a disabled public
+# endpoint counts as drift or as the intended (private link) steady state.
+$script:AfdPrivateLinkOrigin = Get-AfdUsesPrivateLinkOrigin
+if ($script:AfdPrivateLinkOrigin) {
+  Write-Host "  origin access  : shared private link (public endpoint not required)" -ForegroundColor DarkGray
+  Write-Host ""
+}
+
 Test-StorageNetwork  -Repair:$Repair.IsPresent
 Test-StaticWebsite   -Repair:$Repair.IsPresent
 Test-FrontDoorEndpoint -Repair:$Repair.IsPresent
@@ -328,7 +399,15 @@ if (-not $SkipHttpProbe) {
     Start-Sleep -Seconds 15
   }
   Test-LiveHttp -BaseUrl $FrontDoorUrl     -Label "afd"    -Optional:$false
-  Test-LiveHttp -BaseUrl $OriginWebsiteUrl -Label "origin" -Optional:$true
+  if ($script:AfdPrivateLinkOrigin) {
+    # The origin is private-link only; probing it from the internet will always
+    # 404/reset. Skip it instead of emitting permanent, meaningless warnings.
+    Add-Finding -Severity 'ok' -Check "http.origin" `
+      -Message "skipped — origin is reachable only over the AFD shared private link, not from the internet."
+  }
+  else {
+    Test-LiveHttp -BaseUrl $OriginWebsiteUrl -Label "origin" -Optional:$true
+  }
 }
 
 # Summary

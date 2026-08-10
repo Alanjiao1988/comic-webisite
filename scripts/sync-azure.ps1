@@ -122,6 +122,39 @@ if ($LASTEXITCODE -ne 0) {
   throw "Pre-deploy runbook (runbook-azure-health.ps1 -Repair) reported failures it could not fix. Aborting deploy."
 }
 
+# --- data plane preflight ---------------------------------------------------
+# The health runbook only validates the *control* plane and the public AFD
+# entry point. Uploading blobs needs the storage *data* plane, which is a
+# separate failure domain: MCAPS governance force-writes
+# `publicNetworkAccess=Disabled`, and once that is in effect every
+# `az storage blob ...` call from a normal network is rejected. Fail fast with
+# an actionable message instead of dying halfway through an upload-batch.
+Write-Host "Preflight: checking storage data-plane reachability..." -ForegroundColor Cyan
+az storage blob list `
+  --account-name $StorageAccountName `
+  --auth-mode login `
+  --container-name $container `
+  --num-results 1 `
+  -o none 2>$null
+if ($LASTEXITCODE -ne 0) {
+  $pna = az storage account show --name $StorageAccountName --resource-group $ResourceGroup --query publicNetworkAccess -o tsv 2>$null
+  throw @"
+Storage data plane is unreachable (publicNetworkAccess='$pna') — cannot deploy.
+
+Front Door keeps serving the live site over its shared private link, so the
+site is NOT down; only publishing is blocked.
+
+To restore publishing, one of these is required:
+  1. An Azure Policy exemption for storage account '$StorageAccountName' so
+     'publicNetworkAccess=Enabled' survives (MCAPS Azure_Security_Baseline
+     currently rewrites it to 'Disabled' on every write).
+  2. Run this deploy from a host inside a VNet that has a private endpoint to
+     the storage account.
+See README.md -> 'Deploy path' for details.
+"@
+}
+Write-Host "Preflight OK: data plane reachable." -ForegroundColor Green
+
 az storage account update `
   --name $StorageAccountName `
   --resource-group $ResourceGroup `

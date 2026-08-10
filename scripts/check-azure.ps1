@@ -37,20 +37,29 @@ $account = Invoke-JsonAz @(
   "--query", "{publicNetworkAccess:publicNetworkAccess, defaultAction:networkRuleSet.defaultAction, web:primaryEndpoints.web}"
 )
 
-Assert-Ok ($account.publicNetworkAccess -eq "Enabled") "Storage publicNetworkAccess is $($account.publicNetworkAccess), expected Enabled."
+# When Front Door pulls from the origin over a shared private link, the storage
+# account does not need a public endpoint to serve the site — and MCAPS
+# governance force-writes publicNetworkAccess='Disabled' anyway. Treat that as
+# the expected steady state instead of failing the whole health check.
+$dataPlaneReachable = $account.publicNetworkAccess -eq "Enabled"
+if (-not $dataPlaneReachable) {
+  Write-Warning "Storage publicNetworkAccess is '$($account.publicNetworkAccess)'. The site is served through Front Door over a private link, so this is expected; control-plane blob checks will be skipped and publishing is blocked. See README.md -> 'Deploy path'."
+}
 Assert-Ok ($account.defaultAction -eq "Allow") "Storage network defaultAction is $($account.defaultAction), expected Allow."
 Assert-Ok (-not [string]::IsNullOrWhiteSpace($account.web)) "Storage static website endpoint is missing."
 
-$staticWebsite = Invoke-JsonAz @(
-  "storage", "blob", "service-properties", "show",
-  "--account-name", $StorageAccountName,
-  "--auth-mode", "login",
-  "--query", "staticWebsite"
-)
+if ($dataPlaneReachable) {
+  $staticWebsite = Invoke-JsonAz @(
+    "storage", "blob", "service-properties", "show",
+    "--account-name", $StorageAccountName,
+    "--auth-mode", "login",
+    "--query", "staticWebsite"
+  )
 
-Assert-Ok ($staticWebsite.enabled -eq $true) "Static Website is not enabled."
-Assert-Ok ($staticWebsite.indexDocument -eq "index.html") "Static Website indexDocument is $($staticWebsite.indexDocument), expected index.html."
-Assert-Ok ($staticWebsite.errorDocument_404Path -eq "404.html") "Static Website 404 document is $($staticWebsite.errorDocument_404Path), expected 404.html."
+  Assert-Ok ($staticWebsite.enabled -eq $true) "Static Website is not enabled."
+  Assert-Ok ($staticWebsite.indexDocument -eq "index.html") "Static Website indexDocument is $($staticWebsite.indexDocument), expected index.html."
+  Assert-Ok ($staticWebsite.errorDocument_404Path -eq "404.html") "Static Website 404 document is $($staticWebsite.errorDocument_404Path), expected 404.html."
+}
 
 $requiredBlobs = @(
   "index.html",
@@ -85,18 +94,23 @@ $requiredBlobs = @(
   "assets/seven-wonders/new-journey/page-16.jpg"
 )
 
-foreach ($blobName in $requiredBlobs) {
-  $exists = & az storage blob exists `
-    --account-name $StorageAccountName `
-    --auth-mode login `
-    --container-name '$web' `
-    --name $blobName `
-    --query "exists" `
-    -o tsv
-  if ($LASTEXITCODE -ne 0) {
-    throw "Failed to check blob existence: $blobName"
+if ($dataPlaneReachable) {
+  foreach ($blobName in $requiredBlobs) {
+    $exists = & az storage blob exists `
+      --account-name $StorageAccountName `
+      --auth-mode login `
+      --container-name '$web' `
+      --name $blobName `
+      --query "exists" `
+      -o tsv
+    if ($LASTEXITCODE -ne 0) {
+      throw "Failed to check blob existence: $blobName"
+    }
+    Assert-Ok ($exists -eq "true") "Required blob is missing from `$web: $blobName"
   }
-  Assert-Ok ($exists -eq "true") "Required blob is missing from `$web: $blobName"
+}
+else {
+  Write-Warning "Skipped $($requiredBlobs.Count) blob existence checks (storage data plane unreachable). The HTTP probes below still verify the same content through Front Door."
 }
 
 $relativeHttpChecks = @(

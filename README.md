@@ -4,8 +4,16 @@
 本仓库只负责**站点本体 + 线上资产 + Azure 部署与运维**，内容生产（大纲 / 分镜 /
 image-2 生成 / PNG 母版 / 草稿）留在上游仓库 [`Alanjiao1988/comic`](https://github.com/Alanjiao1988/comic)。
 
-- 线上入口（Front Door）：<https://comicreader199280-cn-fwa9hjdpdpbkdpb0.b02.azurefd.net/>
-- 直连 Azure Static Website：<https://comicreader199280.z7.web.core.windows.net/>
+## 网址
+
+**唯一对外入口（Azure Front Door）：**
+<https://comicreader199280-cn-fwa9hjdpdpbkdpb0.b02.azurefd.net/>
+
+> 旧文档里那个直连地址 `https://comicreader199280.z7.web.core.windows.net/`
+> **已经不再对公网开放**。Front Door 通过 **shared private link** 回源，
+> 存储账号的 `publicNetworkAccess` 被治理策略强制设为 `Disabled`，
+> 所以直连域名从公网访问一律 404 —— 这是**预期行为，不是故障**。
+> iPad 上请只用上面的 Front Door 地址。
 
 ## 仓库边界
 
@@ -90,41 +98,49 @@ python -m http.server 5176
 - Location: `eastasia`
 - Storage account: `comicreader199280`
 - Front Door profile / endpoint: `comicreader-afd` / `comicreader199280-cn`
+- 回源方式：**shared private link**（`groupId = web`），不走公网
 
-`sync-azure.ps1` 会在上传前先跑 `runbook-azure-health.ps1 -Repair`，把这些
-历史上会被中央治理策略改掉的设置拉回基线：
-
-- `publicNetworkAccess = Enabled`
-- Static Website `indexDocument = index.html`、`404Document = 404.html`
-- Front Door endpoint 处于启用状态
-
-上传后自动 purge Front Door 缓存（增量部署只 purge 改动路径），并跑
-`check-azure.ps1` 做 HTTP 健康检查：根站点、入口文件、脚本和关键图片必须返回
-`200`，否则脚本失败。直连 Static Website 域名也会被探测，但该域名在部分网络会
-连接重置，失败时只输出警告。
+`sync-azure.ps1` 会在上传前先跑 `runbook-azure-health.ps1 -Repair` 做控制面预检
+（静态网站开关、index/404 文档、Front Door endpoint 状态），然后做一次**数据面
+可达性预检**，再上传。上传后自动 purge Front Door 缓存（增量部署只 purge 改动
+路径），并跑 `check-azure.ps1` 做 HTTP 健康检查。
 
 单独体检：
 
 ```powershell
-.\scripts\check-azure.ps1
+.\scripts\check-azure.ps1                 # 逐资源 HTTP 探测
+pwsh scripts\runbook-azure-health.ps1     # 控制面 + 关键路径，只读
 ```
 
-## 抗漂移自愈
+## ⚠️ Deploy path（当前发布是被阻断的）
 
-MCAPS 中央治理（`MCAPSGov-AutomationApp`）会周期性把 `publicNetworkAccess`
-改回 `Disabled`。我们不申请 policy exemption，而是双层兜底：
+存储账号的 `publicNetworkAccess` 被 MCAPS 治理策略 `Azure_Security_Baseline`
+**在每次写入时重写成 `Disabled`**——不是定时任务事后翻，而是写请求本身被改：
+`az storage account update --public-network-access Enabled` 返回的就是
+`Disabled`，所以**没有任何“改完赶紧部署”的时间窗**。
 
-- **每小时**：Azure Automation Account `comic-auto`（RG `comic`，PowerShell 7.2 +
-  系统托管身份）跑 runbook `Repair-StorageHealth`，检测到 drift 就回写。
-  源码在 `scripts/automation/Repair-StorageHealth.ps1`；
-  首次/重建用 `pwsh scripts/automation/Setup-AutomationAccount.ps1` 部署（幂等）。
-- **每次部署**：`sync-azure.ps1` 第一步做预检自修。
+后果分两层，别混淆：
 
-手工应急修复：
+| | 状态 |
+|---|---|
+| **站点是否可访问** | ✅ 正常。Front Door 走 private link 回源，不受影响 |
+| **能否发布新内容** | ❌ 阻断。`az storage blob ...` 从普通网络一律被拒 |
+
+`sync-azure.ps1` 已经加了数据面预检，会**立刻**报错并给出下面两条出路，而不是
+跑到一半才失败：
+
+1. 给存储账号 `comicreader199280` 申请 **Azure Policy exemption**，让
+   `publicNetworkAccess=Enabled` 能保住；
+2. 或者从**VNet 内、且有指向该存储账号 private endpoint 的机器**上执行部署。
+
+> 历史文档说的“不申请 policy exemption，用每小时自愈兜底”已经失效：策略从
+> 事后补偿变成了写入时改写，`Repair-StorageHealth` 那条自愈路径对
+> `publicNetworkAccess` 不再起作用（其余检查项仍然有效）。
+> `runbook-azure-health.ps1` 现在会**回读校验**，改不动就如实报 `fail`，
+> 不再谎报 `[fixed]`。
+
+手工体检 / 修复其余漂移项：
 
 ```powershell
 pwsh scripts/runbook-azure-health.ps1 -Repair -PurgeFrontDoorOnRepair
 ```
-
-第一次部署报 “request may be blocked by network rules” 属正常传播延迟，
-等 30 秒重试一次即可。

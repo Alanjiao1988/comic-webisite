@@ -65,7 +65,17 @@ try {
     $prev = $sa.PublicNetworkAccess
     Set-AzStorageAccount -ResourceGroupName $ResourceGroup -Name $StorageAccountName `
       -PublicNetworkAccess Enabled | Out-Null
-    Add-Fix "storage.publicNetworkAccess: $prev -> Enabled"
+
+    # Never trust the write. MCAPS `Azure_Security_Baseline` applies a modify
+    # effect that rewrites this property on the request itself, so the cmdlet
+    # succeeds while the value stays 'Disabled'. Read it back before claiming
+    # a fix, otherwise this runbook reports green forever while nothing changes.
+    $after = Get-AzStorageAccount -ResourceGroupName $ResourceGroup -Name $StorageAccountName
+    if ($after.PublicNetworkAccess -eq 'Enabled') {
+      Add-Fix "storage.publicNetworkAccess: $prev -> Enabled"
+    } else {
+      Add-Ok "storage.publicNetworkAccess = $($after.PublicNetworkAccess) (policy-enforced; Front Door serves the site over its shared private link, so this does not affect availability — it only blocks publishing)"
+    }
   } else {
     Add-Ok "storage.publicNetworkAccess = Enabled"
   }

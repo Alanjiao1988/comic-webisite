@@ -96,22 +96,30 @@ az storage blob delete-batch --account-name comicreader199280 --auth-mode login 
 | Storage account | `comicreader199280` |
 | 容器 | `$web`（Static Website） |
 | Front Door profile / endpoint | `comicreader-afd` / `comicreader199280-cn` |
-| 主入口 | `https://comicreader199280-cn-fwa9hjdpdpbkdpb0.b02.azurefd.net/` |
-| 直连 origin | `https://comicreader199280.z7.web.core.windows.net/` |
+| **唯一对外入口** | `https://comicreader199280-cn-fwa9hjdpdpbkdpb0.b02.azurefd.net/` |
+| origin（**仅 private link，公网 404**） | `https://comicreader199280.z7.web.core.windows.net/` |
+| 回源方式 | AFD shared private link（`groupId = web`） |
 | Automation Account | `comic-auto`（每小时跑 `Repair-StorageHealth`） |
 
 ## 关键运维约束
 
 1. **`sync-azure.ps1` 用 `az storage blob upload-batch`：只上传、不删除。**
    删内容必须显式 `delete-batch`。
-2. **配置会被中央治理翻掉**（`MCAPSGov-AutomationApp` 把 `publicNetworkAccess`
-   改成 `Disabled`）。不申请 policy exemption，靠两层自愈：Automation Account
-   每小时自修 + 每次部署前 `runbook-azure-health.ps1 -Repair` 预检自修。
-3. **第一次部署报 “request may be blocked by network rules”**：等 30 秒重试，
-   是自修后的传播延迟。手工应急：
-   `pwsh scripts/runbook-azure-health.ps1 -Repair -PurgeFrontDoorOnRepair`。
-4. **直连 `*.z7.web.core.windows.net` 探测失败只是警告**，部分网络会连接重置；
-   Front Door 入口失败才是真失败。
+2. **发布当前是被阻断的（重要）**。MCAPS 治理策略 `Azure_Security_Baseline`
+   在**写入时**就把存储账号的 `publicNetworkAccess` 改写成 `Disabled`——
+   `az storage account update --public-network-access Enabled` 的返回值本身
+   就是 `Disabled`，**不存在任何时间窗**可以趁机部署。
+   - **站点本身不受影响**：Front Door 走 private link 回源，照常 200。
+   - **但 `az storage blob ...` 一律被拒**，所以 `sync-azure.ps1` 传不上去。
+   - `sync-azure.ps1` 已加数据面预检，会立刻抛出可执行的错误信息。
+   - 要恢复发布只有两条路：给该存储账号申请 **Azure Policy exemption**，
+     或从 **VNet 内带 private endpoint 的机器**上部署。
+   - **不要再去写“重试 30 秒就好了”这种指引**，那是旧策略行为，已经不成立。
+3. **`runbook-azure-health.ps1` 会回读校验**：修不动就如实报 `fail`，
+   不会谎报 `[fixed]`。它也能识别 private link 拓扑——此时
+   `publicNetworkAccess=Disabled` 记为 `ok`（预期状态），并跳过公网 origin 探测。
+4. **公网直连 `*.z7.web.core.windows.net` 返回 404 是预期行为**，不是故障，
+   不要试图去"修"它。判断站点死活只看 Front Door 入口。
 5. **Front Door 有缓存**：只改了 `app.js` 却看不到变化，先确认 purge 路径覆盖到了
    改动文件（增量部署会按上传文件自动生成 purge 路径）。
 
@@ -119,8 +127,9 @@ az storage blob delete-batch --account-name comicreader199280 --auth-mode login 
 
 | 用户说 | 你做什么 |
 |---|---|
+| 「网址是多少」 | 只给 Front Door 那个：`https://comicreader199280-cn-fwa9hjdpdpbkdpb0.b02.azurefd.net/`。**不要**再给 `z7.web.core.windows.net`，那个公网已经 404 |
 | 「书架上少了一本 / 页数不对」 | 对 `app.js` 的页数和 `site/assets/.../page-*.jpg` 做一致性检查，修 `app.js` 后增量部署 |
 | 「换个配色 / 调阅读器交互」 | 改 `site/styles.css`、`site/app.js`，本地预览后全量或按文件增量部署 |
-| 「网站打不开 / 图裂了」 | 先 `.\scripts\check-azure.ps1`，再 `pwsh scripts/runbook-azure-health.ps1 -Repair` |
-| 「上线新书」 | 走上面「标准流程」，产物来自上游仓库 |
+| 「网站打不开 / 图裂了」 | 先 `pwsh scripts/runbook-azure-health.ps1`（只读）；只看 Front Door 探测结果，origin 公网 404 是正常的 |
+| 「上线新书」 | 走上面「标准流程」，产物来自上游仓库。**注意发布当前被策略阻断，见「关键运维约束 2」** |
 | 「再画一本 / 重画某页」 | **不在本仓库做**，引导到上游 `Alanjiao1988/comic` |
