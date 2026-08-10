@@ -39,6 +39,38 @@ private endpoint 连接**（`web` subresource），走 Azure 内网，绕开公�
 
 </details>
 
+## ⚠️ 这个地址能长期用吗——不能保证
+
+当前 URL 是 **Azure 自动生成**的 endpoint 主机名，且**没有配置自定义域名**
+（`az afd custom-domain list` 返回空）。`fwa9hjdpdpbkdpb0` 那段 hash 是绑在
+endpoint 资源上的防劫持后缀，**不是我们能控制的资产**。已核实的风险，按严重度：
+
+| # | 风险 | 已核实的事实 | 后果 |
+|---|---|---|---|
+| 1 | **订阅回收** | 订阅是 `MCAPS-Hybrid-REQ-100515-2024-alanjiao`，内部申请制；RG / 订阅上**没有任何到期或 owner 标签**可供追踪 | 到期即全部资源消失，站点和 URL 一起没 |
+| 2 | **成本 / SKU 锁死** | AFD profile 是 `Premium_AzureFrontDoor`。**这是架构硬约束**：公网源被策略封 → 必须走 shared private link → private link **仅 Premium 支持** | Premium 基础费 list price 约 **$330/月**，为一个家庭漫画站长期挂着不合理（实际账单被订阅屏蔽，读不到） |
+| 3 | **治理只会更严** | 已有先例：策略把 `publicNetworkAccess` 关了，直接打断发布通道 | 下一条策略可能连 AFD 或匿名访问一起关 |
+| 4 | **无删除保护** | `az lock list -g comic` 返回**空** | 任何人或清理脚本删掉 RG，URL + 内容一起没，且 hash 不保证能重建出同一个 |
+| 5 | **URL 不可移植** | 无自定义域名，地址即基础设施 | 一旦重建 endpoint / 换云，家人的 iPad 书签、PWA 安装、已分发链接**全部失效** |
+
+### 建议的缓解措施（按性价比排序）
+
+1. **绑一个自定义域名**（最重要）。让 URL 变成自己的（如 `comic.<你的域名>`），
+   后端随便换——AFD、别的 CDN、别的云都行，家人的书签永远不失效。
+   这是把「地址」和「基础设施」解耦的**唯一**办法，也是上面 5 条里 4 条的解药。
+2. **加删除锁**：`az lock create -g comic -n comic-protect --lock-type CanNotDelete`。
+   一条命令，防误删。
+3. **重新评估是否值得留在 Azure**。这批内容是给小孩看的公开漫画，**没有任何敏感数据**，
+   却因为治理策略被迫用上了 Premium CDN + private link 这套企业级组合，还把发布通道
+   给堵死了。而内容现在**全部在本仓库里**（`site/` 845 MB / 1190 文件，去掉 PDF 是
+   467 MB，最大单文件 10.9 MB）——这正好让搬走变得可行：
+   - **Cloudflare Pages**：限制是 20,000 文件 / 单文件 25 MiB，我们 1190 文件、
+     最大 10.9 MB，**完全放得下**；免费、带宽不限、无治理策略干扰。
+   - **GitHub Pages**：仓库软上限 1 GB，845 MB 能进但很紧；去掉 PDF 后 467 MB 就宽松了。
+
+> 结论：**现在这个地址随时可能失效，且失效时无法自行恢复成同一个 URL。**
+> 在绑上自定义域名之前，不要把它当成稳定地址往外发。
+
 ## 仓库边界
 
 | 内容 | 位置 |

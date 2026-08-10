@@ -146,7 +146,8 @@ az storage blob delete-batch --account-name comicreader199280 --auth-mode login 
 
 | 用户说 | 你做什么 |
 |---|---|
-| 「网址是多少」 | 只给 Front Door 那个：`https://comicreader199280-cn-fwa9hjdpdpbkdpb0.b02.azurefd.net/`。**不要**再给 `z7.web.core.windows.net`，那个公网已经 404 |
+| 「网址是多少」 | 只给 Front Door 那个：`https://comicreader199280-cn-fwa9hjdpdpbkdpb0.b02.azurefd.net/`。**不要**再给 `z7.web.core.windows.net`，那个公网已经 404。若对方要往外分发链接，提醒这地址**没有长期保证**（见 README「这个地址能长期用吗」） |
+| 「这地址稳吗 / 会不会失效」 | 照实说不能保证：无自定义域名、无删除锁、MCAPS 申请制订阅、被迫锁在 AFD Premium 上。首要建议是**绑自定义域名** |
 | 「书架上少了一本 / 页数不对」 | 对 `app.js` 的页数和 `site/assets/.../page-*.jpg` 做一致性检查，修 `app.js` 后增量部署 |
 | 「换个配色 / 调阅读器交互」 | 改 `site/styles.css`、`site/app.js`，本地预览后全量或按文件增量部署 |
 | 「网站打不开 / 图裂了」 | 先 `pwsh scripts/runbook-azure-health.ps1`（只读）；只看 Front Door 探测结果，origin 公网 404 是正常的 |
