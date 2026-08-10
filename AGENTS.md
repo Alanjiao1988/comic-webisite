@@ -120,6 +120,25 @@ az storage blob delete-batch --account-name comicreader199280 --auth-mode login 
    `publicNetworkAccess=Disabled` 记为 `ok`（预期状态），并跳过公网 origin 探测。
 4. **公网直连 `*.z7.web.core.windows.net` 返回 404 是预期行为**，不是故障，
    不要试图去"修"它。判断站点死活只看 Front Door 入口。
+
+   **怎么区分「被网络挡住」和「文件真的没了」**——看 404 的来源，别只看状态码：
+
+   | 观察到 | 含义 |
+   |---|---|
+   | `x-ms-error-code: WebContentNotFound`，321 字节的 Azure 内置页，`Server: Windows-Azure-Web/1.0` | **网络闸门**挡在内容解析之前。文件还在，别动 |
+   | 站点自己的 `404.html`（我们写的那个） | 请求真的走到了内容解析，**这才**是文件缺失 |
+
+   同一个账号上两个 endpoint 的表现还不一样，别被误导：
+
+   - `*.blob.core.windows.net` → **403 `AuthorizationFailure`**（老实报"没权限"）
+   - `*.web.core.windows.net` → **404 `WebContentNotFound`**（静态网站端点面向匿名访问，
+     不向匿名调用者暴露鉴权/网络细节，于是把网络层拒绝**伪装成**"内容不存在"）
+
+   一句话：同一份文件两条路——private link 那条是 Approved 的，公网那条被策略关了。
+   验证内容是否真的还在，永远用 Front Door 入口取一次，而不是看直连域名。
+
+   **⚠️ 绝对不要**因为直连域名 404 就断定"线上内容丢了"进而全量重传——
+   发布通道本来就是断的（见约束 2），你既传不上去，也没有东西需要修。
 5. **Front Door 有缓存**：只改了 `app.js` 却看不到变化，先确认 purge 路径覆盖到了
    改动文件（增量部署会按上传文件自动生成 purge 路径）。
 

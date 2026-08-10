@@ -199,6 +199,14 @@ for ($i = 0; $i -lt $requiredWebsiteUrls.Count; $i++) {
 
 foreach ($optionalUrl in $OptionalWebsiteUrls) {
   if (-not [string]::IsNullOrWhiteSpace($optionalUrl) -and $requiredWebsiteUrls -notcontains $optionalUrl) {
+    if (-not $dataPlaneReachable) {
+      # The origin is private-link only. Probing it from here always returns
+      # 404 WebContentNotFound (the static website endpoint masks the network
+      # rejection as "missing content"), which is expected — not a signal.
+      # Emitting a warning every run just trains people to ignore warnings.
+      Write-Host "Skipped optional direct Azure Static Website probe ($optionalUrl): origin is reachable only over the Front Door shared private link. A 404 there means 'blocked at the network gate', not 'content missing' — see README.md."
+      continue
+    }
     [void](Test-WebsiteHttpChecks -BaseWebsiteUrl $optionalUrl -Label "Optional direct Azure Static Website" -Optional)
   }
 }

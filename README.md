@@ -15,6 +15,30 @@ image-2 生成 / PNG 母版 / 草稿）留在上游仓库 [`Alanjiao1988/comic`]
 > 所以直连域名从公网访问一律 404 —— 这是**预期行为，不是故障**。
 > iPad 上请只用上面的 Front Door 地址。
 
+<details>
+<summary>为什么直连域名是 404 而不是 403？（排障时会用到）</summary>
+
+同一个存储账号，两个 endpoint 对同一个网络层拒绝的表现完全不同：
+
+| endpoint | 返回 |
+|---|---|
+| `*.blob.core.windows.net` | **403** `AuthorizationFailure` —— 老实报"没权限" |
+| `*.web.core.windows.net` | **404** `WebContentNotFound` —— 把拒绝**伪装成**"内容不存在" |
+
+静态网站端点是面向**匿名**访问的，不会向匿名调用者暴露鉴权/网络细节；底层读
+`$web` 被网络规则挡掉后，它没有"未授权"可回，只能落到"内容不存在"这条路。
+
+**排障判据 —— 看 404 是谁发的，不要只看状态码：**
+
+- 收到 `x-ms-error-code: WebContentNotFound` + 321 字节的 Azure 内置页
+  （`Server: Windows-Azure-Web/1.0`）→ 卡在**内容解析之前的网络闸门**，文件还在。
+- 收到**站点自己的 `404.html`** → 请求真的走到了内容解析，那才是文件缺失。
+
+文件是否还在，永远用 Front Door 入口取一次来验证。AFD 侧有一条 **Approved 的
+private endpoint 连接**（`web` subresource），走 Azure 内网，绕开公网闸门。
+
+</details>
+
 ## 仓库边界
 
 | 内容 | 位置 |
