@@ -35,18 +35,28 @@ Azure 那套的**发布通道被治理策略堵死了**：MCAPS `Azure_Security_
 
 </details>
 
+## PDF 下载站
+
+PDF 合订本**不在本仓库**，放在独立的 [`Alanjiao1988/comic-pdf`](https://github.com/Alanjiao1988/comic-pdf)：
+
+**下载页：** <https://alanjiao1988.github.io/comic-pdf/>
+
+阅读器里每本书的「PDF」按钮、以及侧边栏底部的「PDF 下载」入口都指向那里，
+功能没变，只是 378 MB 的文件不再占用本仓库的配额。拆分的原因就是下面这个上限。
+
 ### ⚠️ 唯一要盯的指标：1 GB 上限
 
-GitHub Pages 对**已发布站点**有 **1 GB 硬上限**。当前 `site/` 是 **845 MB，占 83%**，
-按每本新书约 19 MB（JPG ~10 MB + PDF ~9 MB）算，**大约还能再加 9 本**。
+GitHub Pages 对**已发布站点**有 **1 GB 硬上限**。
 
-CI 里的 `verify-site.mjs` 会在**超过 85% 时告警、超过 100% 直接让部署失败**，
-所以不会突然踩线。真到那天有两条路：
+| | 大小 | 占比 | 还能加几本 |
+|---|---|---|---|
+| 拆分前（含 PDF） | 845 MB | 83% ⚠️ | ~9 本 |
+| **拆分后（当前）** | **467 MB** | **46%** ✅ | **~50+ 本** |
 
-1. **不发 PDF**（PDF 占 444 MB，去掉后 401 MB / 39%，一下子多出几十本的余量）；
-2. **换 Cloudflare Pages**：限制是 20,000 文件 / 单文件 25 MiB，我们 1190 文件、
-   最大 10.9 MB，余量极大；同样免费、带宽不限。搬过去很简单——站点就是一个纯静态
-   目录且全相对路径，和搬到 Pages 是同一个动作。
+按每本新书约 10 MB（纯 JPG）算。CI 里的 `verify-site.mjs` 会在**超过 85% 时告警、
+超过 100% 直接让部署失败**，所以不会突然踩线。真顶到了就**换 Cloudflare Pages**：
+限制是 20,000 文件 / 单文件 25 MiB，我们 1145 文件、最大 3.1 MB，余量极大；
+同样免费、带宽不限。搬过去很简单——站点就是一个纯静态目录且全相对路径。
 
 <details>
 <summary>旧 Azure 地址与那个 404 之谜（仅存档，排障时可能用到）</summary>
@@ -108,7 +118,7 @@ Front Door 那个入口**目前还活着**，所以已经发出去的家人书�
 |---|---|
 | `site/`（index.html / app.js / styles.css / sw.js / manifest / 404） | **本仓库** |
 | `site/assets/<series>/<book>/*.jpg`（阅读器实际加载的图） | **本仓库** |
-| `site/assets/<series>/pdf/<book>.pdf`（封面右上角备用入口） | **本仓库** |
+| PDF 合订本 | **独立仓库** [`comic-pdf`](https://github.com/Alanjiao1988/comic-pdf) |
 | `site/assets/**/storyboard.json`、`PREVIEW.md`（随站点一起部署的元数据） | **本仓库** |
 | `scripts/sync-azure.ps1`、`check-azure.ps1`、`runbook-azure-health.ps1`、`scripts/automation/` | **本仓库** |
 | `*.png` 母版原图、`drafts/`、`references/`、`scripts/comic_factory/`、`scripts/comicbook.py`、内容审校文档 | 上游 `Alanjiao1988/comic` |
@@ -155,7 +165,7 @@ python -m http.server 5176
 内容在上游仓库生成并通过人工 review 之后，搬到本仓库只有三步：
 
 1. 把 `drafts/<series>/<book>/*.jpg` 复制到 `site/assets/<series>/<book>/`，
-   PDF 复制到 `site/assets/<series>/pdf/<book>.pdf`。
+   **PDF 不放这里** —— 传到 [`comic-pdf`](https://github.com/Alanjiao1988/comic-pdf) 仓库（见该仓库 README）。
    （`page-NN` 两位补零、从 01 起；`cover.jpg` 必须存在。）
 2. 在 `site/app.js` 的 `LIBRARY.series` 里新增／更新对应的 book 块，
    页数必须与实际 `page-NN.jpg` 数量一致，并同步 `LIBRARY.updatedAt`。
@@ -208,3 +218,5 @@ RG 上有 `CanNotDelete` 锁 `comic-protect`。
 
 > `sync-azure.ps1` 现在会在数据面预检处**立刻失败**——这是对的，因为发布通道
 > 确实被策略堵死了。不要再试图"修好它"，用 GitHub Pages。
+
+

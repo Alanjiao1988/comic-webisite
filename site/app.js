@@ -8,6 +8,12 @@ const pagePaths = (folder, count, series = 'seven-wonders') =>
   Array.from({ length: count }, (_, index) => `./assets/${series}/${folder}/page-${pad(index + 1)}.${IMAGE_EXTENSION}`);
 const pagesWithCover = (cover, folder, count, series = 'seven-wonders') => [cover, ...pagePaths(folder, count, series)];
 
+// PDF 合订本放在独立仓库 Alanjiao1988/comic-pdf：GitHub Pages 单站上限 1 GB，
+// 378 MB 的 PDF 留在这里会吃掉一半余量，而它们只是"下载/打印"的次要入口，
+// 不在阅读主路径上。下载总页：https://alanjiao1988.github.io/comic-pdf/
+const PDF_SITE = 'https://alanjiao1988.github.io/comic-pdf/';
+const pdfUrl = (series, book) => `${PDF_SITE}pdf/${series}/${book}.pdf`;
+
 const LIBRARY = {
   updatedAt: '2026-06-22',
   series: [
@@ -23,7 +29,7 @@ const LIBRARY = {
           sequence: '第一章',
           summary: '奇迹不是魔法，而是人类把最难的事做成了。',
           cover: './assets/seven-wonders/voyage/cover.jpg',
-          pdf: './assets/seven-wonders/pdf/voyage.pdf',
+          pdf: pdfUrl('seven-wonders', 'voyage'),
           pages: pagesWithCover('./assets/seven-wonders/voyage/cover.jpg', 'voyage', 8),
         },
         {
@@ -32,7 +38,7 @@ const LIBRARY = {
           sequence: '第二章',
           summary: '奇迹不是魔法，而是智慧、工具与合作。',
           cover: './assets/seven-wonders/pyramids/cover.jpg',
-          pdf: './assets/seven-wonders/pdf/pyramids.pdf',
+          pdf: pdfUrl('seven-wonders', 'pyramids'),
           pages: pagesWithCover('./assets/seven-wonders/pyramids/cover.jpg', 'pyramids', 22),
         },
         {
@@ -41,7 +47,7 @@ const LIBRARY = {
           sequence: '第三章',
           summary: '腓尼基商人与水之匙，把孩子带进巴比伦空中花园的秘密。',
           cover: './assets/seven-wonders/sky-garden/cover.jpg',
-          pdf: './assets/seven-wonders/pdf/sky-garden.pdf',
+          pdf: pdfUrl('seven-wonders', 'sky-garden'),
           pages: pagesWithCover('./assets/seven-wonders/sky-garden/cover.jpg', 'sky-garden', 24),
         },
         {
@@ -50,7 +56,7 @@ const LIBRARY = {
           sequence: '第四章',
           summary: '奇迹不只来自力量，也来自观看。',
           cover: './assets/seven-wonders/olympia/cover.jpg',
-          pdf: './assets/seven-wonders/pdf/olympia.pdf',
+          pdf: pdfUrl('seven-wonders', 'olympia'),
           pages: pagesWithCover('./assets/seven-wonders/olympia/cover.jpg', 'olympia', 24),
         },
         {
@@ -59,7 +65,7 @@ const LIBRARY = {
           sequence: '第五章',
           summary: '奇迹不只来自美丽，也来自支撑。',
           cover: './assets/seven-wonders/artemis-temple/cover.jpg',
-          pdf: './assets/seven-wonders/pdf/artemis-temple.pdf',
+          pdf: pdfUrl('seven-wonders', 'artemis-temple'),
           pages: pagesWithCover('./assets/seven-wonders/artemis-temple/cover.jpg', 'artemis-temple', 24),
         },
         {
@@ -68,7 +74,7 @@ const LIBRARY = {
           sequence: '第六章',
           summary: '摩索拉斯陵墓与记忆之匙，把想念变成可以被看见的形状。',
           cover: './assets/seven-wonders/mausoleum/cover.jpg',
-          pdf: './assets/seven-wonders/pdf/mausoleum.pdf',
+          pdf: pdfUrl('seven-wonders', 'mausoleum'),
           pages: pagesWithCover('./assets/seven-wonders/mausoleum/cover.jpg', 'mausoleum', 24),
         },
         {
@@ -77,7 +83,7 @@ const LIBRARY = {
           sequence: '第七章',
           summary: '罗德岛巨像与自由之匙，让孩子看见海风、工程与守护的力量。',
           cover: './assets/seven-wonders/rhodes/cover.jpg',
-          pdf: './assets/seven-wonders/pdf/rhodes.pdf',
+          pdf: pdfUrl('seven-wonders', 'rhodes'),
           pages: pagesWithCover('./assets/seven-wonders/rhodes/cover.jpg', 'rhodes', 24),
         },
         {
@@ -86,7 +92,7 @@ const LIBRARY = {
           sequence: '第八章',
           summary: '亚历山大港灯塔与方向之匙，在黑夜和海风里点亮回家的路。',
           cover: './assets/seven-wonders/alexandria/cover.jpg',
-          pdf: './assets/seven-wonders/pdf/alexandria.pdf',
+          pdf: pdfUrl('seven-wonders', 'alexandria'),
           pages: pagesWithCover('./assets/seven-wonders/alexandria/cover.jpg', 'alexandria', 24),
         },
         {
@@ -95,7 +101,7 @@ const LIBRARY = {
           sequence: '第九章',
           summary: '七把钥匙之后，星空地图指向新的旅程。',
           cover: './assets/seven-wonders/new-journey/cover.jpg',
-          pdf: './assets/seven-wonders/pdf/new-journey.pdf',
+          pdf: pdfUrl('seven-wonders', 'new-journey'),
           pages: pagesWithCover('./assets/seven-wonders/new-journey/cover.jpg', 'new-journey', 16),
         },
       ],
@@ -112,7 +118,7 @@ const LIBRARY = {
           sequence: '第一卷',
           summary: '孩子们和托特一起在尼罗河边住下，用观察、刻度和星空找出洪水到来的规律。',
           cover: './assets/ancient-egypt/nile-flood/cover.jpg',
-          pdf: './assets/ancient-egypt/pdf/nile-flood.pdf',
+          pdf: pdfUrl('ancient-egypt', 'nile-flood'),
           pages: pagesWithCover('./assets/ancient-egypt/nile-flood/cover.jpg', 'nile-flood', 22, 'ancient-egypt'),
         },
         {
@@ -121,7 +127,7 @@ const LIBRARY = {
           sequence: '第二卷',
           summary: '洪水退去后田界全消失，两户村民争得面红耳赤——12 节绳子拉出 3-4-5 直角，孩子们重新丈量田地。',
           cover: './assets/ancient-egypt/land-survey/cover.jpg',
-          pdf: './assets/ancient-egypt/pdf/land-survey.pdf',
+          pdf: pdfUrl('ancient-egypt', 'land-survey'),
           pages: pagesWithCover('./assets/ancient-egypt/land-survey/cover.jpg', 'land-survey', 22, 'ancient-egypt'),
         },
         {
@@ -130,7 +136,7 @@ const LIBRARY = {
           sequence: '第三卷',
           summary: '孩子们站在金字塔脚下抬头看不到顶——用一根木棍和它的影子量出了真高度。',
           cover: './assets/ancient-egypt/pyramid-shadow/cover.jpg',
-          pdf: './assets/ancient-egypt/pdf/pyramid-shadow.pdf',
+          pdf: pdfUrl('ancient-egypt', 'pyramid-shadow'),
           pages: pagesWithCover('./assets/ancient-egypt/pyramid-shadow/cover.jpg', 'pyramid-shadow', 22, 'ancient-egypt'),
         },
         {
@@ -139,7 +145,7 @@ const LIBRARY = {
           sequence: '第四卷',
           summary: '为了读懂密室里的指引，孩子们进抄写学校学会象形文字和古埃及数字。',
           cover: './assets/ancient-egypt/hieroglyphs/cover.jpg',
-          pdf: './assets/ancient-egypt/pdf/hieroglyphs.pdf',
+          pdf: pdfUrl('ancient-egypt', 'hieroglyphs'),
           pages: pagesWithCover('./assets/ancient-egypt/hieroglyphs/cover.jpg', 'hieroglyphs', 22, 'ancient-egypt'),
         },
         {
@@ -148,7 +154,7 @@ const LIBRARY = {
           sequence: '第五卷',
           summary: '孩子们爬上神庙顶端的观测台，跟着托特把星空读成一本一年 365 天的日历。',
           cover: './assets/ancient-egypt/sky-calendar/cover.jpg',
-          pdf: './assets/ancient-egypt/pdf/sky-calendar.pdf',
+          pdf: pdfUrl('ancient-egypt', 'sky-calendar'),
           pages: pagesWithCover('./assets/ancient-egypt/sky-calendar/cover.jpg', 'sky-calendar', 22, 'ancient-egypt'),
         },
         {
@@ -157,7 +163,7 @@ const LIBRARY = {
           sequence: '第六卷',
           summary: '在工匠村工坊里，孩子们跟年轻女祭司娜拉认识古埃及众神，理解为什么古人愿意花 70 天保存身体——因为爱与记忆要有归处。',
           cover: './assets/ancient-egypt/mummies-myths/cover.jpg',
-          pdf: './assets/ancient-egypt/pdf/mummies-myths.pdf',
+          pdf: pdfUrl('ancient-egypt', 'mummies-myths'),
           pages: pagesWithCover('./assets/ancient-egypt/mummies-myths/cover.jpg', 'mummies-myths', 22, 'ancient-egypt'),
         },
         {
@@ -166,7 +172,7 @@ const LIBRARY = {
           sequence: '第七卷',
           summary: '在法老陵墓里破解对称机关，学会用几何与对称守护珍贵的记忆。',
           cover: './assets/ancient-egypt/tomb-secrets/cover.jpg',
-          pdf: './assets/ancient-egypt/pdf/tomb-secrets.pdf',
+          pdf: pdfUrl('ancient-egypt', 'tomb-secrets'),
           pages: pagesWithCover('./assets/ancient-egypt/tomb-secrets/cover.jpg', 'tomb-secrets', 22, 'ancient-egypt'),
         },
       ],
@@ -183,7 +189,7 @@ const LIBRARY = {
           sequence: '第一卷',
           summary: '孩子们跟着泥泥来到乌鲁克，用世界时间轴和城市线索解开“城市为什么会出现”的第一个谜题。',
           cover: './assets/two-rivers/uruk-first-city/cover.jpg',
-          pdf: './assets/two-rivers/pdf/uruk-first-city.pdf',
+          pdf: pdfUrl('two-rivers', 'uruk-first-city'),
           pages: pagesWithCover('./assets/two-rivers/uruk-first-city/cover.jpg', 'uruk-first-city', 22, 'two-rivers'),
         },
         {
@@ -192,7 +198,7 @@ const LIBRARY = {
           sequence: '第二卷',
           summary: '一张丢失的仓库清单让孩子们发现，楔形文字最早是为了记账和管理物品。',
           cover: './assets/two-rivers/clay-tablet-counting/cover.jpg',
-          pdf: './assets/two-rivers/pdf/clay-tablet-counting.pdf',
+          pdf: pdfUrl('two-rivers', 'clay-tablet-counting'),
           pages: pagesWithCover('./assets/two-rivers/clay-tablet-counting/cover.jpg', 'clay-tablet-counting', 22, 'two-rivers'),
         },
         {
@@ -201,7 +207,7 @@ const LIBRARY = {
           sequence: '第三卷',
           summary: '孩子们修复堵住的水渠，也看见长期灌溉带来的盐碱化，让文明的脆弱性第一次显现。',
           cover: './assets/two-rivers/canal-salt-puzzle/cover.jpg',
-          pdf: './assets/two-rivers/pdf/canal-salt-puzzle.pdf',
+          pdf: pdfUrl('two-rivers', 'canal-salt-puzzle'),
           pages: pagesWithCover('./assets/two-rivers/canal-salt-puzzle/cover.jpg', 'canal-salt-puzzle', 22, 'two-rivers'),
         },
         {
@@ -210,7 +216,7 @@ const LIBRARY = {
           sequence: '第四卷',
           summary: '从陶轮、车轮到犁和驯化动物，孩子们破解“为什么转起来就省力”的发明谜题。',
           cover: './assets/two-rivers/wheel-plow-animals/cover.jpg',
-          pdf: './assets/two-rivers/pdf/wheel-plow-animals.pdf',
+          pdf: pdfUrl('two-rivers', 'wheel-plow-animals'),
           pages: pagesWithCover('./assets/two-rivers/wheel-plow-animals/cover.jpg', 'wheel-plow-animals', 22, 'two-rivers'),
         },
         {
@@ -219,7 +225,7 @@ const LIBRARY = {
           sequence: '第五卷',
           summary: '孩子们登上阶梯塔观察天空，发现巴比伦人的60进制、星座和时间观念仍留在今天的钟表里。',
           cover: './assets/two-rivers/ziggurat-star-clock/cover.jpg',
-          pdf: './assets/two-rivers/pdf/ziggurat-star-clock.pdf',
+          pdf: pdfUrl('two-rivers', 'ziggurat-star-clock'),
           pages: pagesWithCover('./assets/two-rivers/ziggurat-star-clock/cover.jpg', 'ziggurat-star-clock', 22, 'two-rivers'),
         },
         {
@@ -228,7 +234,7 @@ const LIBRARY = {
           sequence: '第六卷',
           summary: '一枚陌生印章把孩子们带进贸易谜题，也为后续印度河文明埋下伏笔。',
           cover: './assets/two-rivers/faraway-seal-market/cover.jpg',
-          pdf: './assets/two-rivers/pdf/faraway-seal-market.pdf',
+          pdf: pdfUrl('two-rivers', 'faraway-seal-market'),
           pages: pagesWithCover('./assets/two-rivers/faraway-seal-market/cover.jpg', 'faraway-seal-market', 22, 'two-rivers'),
         },
         {
@@ -237,7 +243,7 @@ const LIBRARY = {
           sequence: '第七卷',
           summary: '孩子们比较乌尔纳姆法典和汉谟拉比法典，理解法律如何从“写下来”开始慢慢追求更公平。',
           cover: './assets/two-rivers/laws-on-stone/cover.jpg',
-          pdf: './assets/two-rivers/pdf/laws-on-stone.pdf',
+          pdf: pdfUrl('two-rivers', 'laws-on-stone'),
           pages: pagesWithCover('./assets/two-rivers/laws-on-stone/cover.jpg', 'laws-on-stone', 22, 'two-rivers'),
         },
         {
@@ -246,7 +252,7 @@ const LIBRARY = {
           sequence: '第八卷',
           summary: '在亚述巴尼拔图书馆里，孩子们找到《吉尔伽美什史诗》，看见故事如何保存、传播、失传又被重新读懂。',
           cover: './assets/two-rivers/library-of-gilgamesh/cover.jpg',
-          pdf: './assets/two-rivers/pdf/library-of-gilgamesh.pdf',
+          pdf: pdfUrl('two-rivers', 'library-of-gilgamesh'),
           pages: pagesWithCover('./assets/two-rivers/library-of-gilgamesh/cover.jpg', 'library-of-gilgamesh', 22, 'two-rivers'),
         },
       ],
@@ -263,7 +269,7 @@ const LIBRARY = {
           sequence: '第一卷',
           summary: '两河篇留下的方形印章发光，孩子们来到印度河边，第一次认识摩亨佐-达罗和哈拉帕的上城与下城。',
           cover: './assets/indus-valley/twin-cities-seal-portal/cover.jpg',
-          pdf: './assets/indus-valley/pdf/twin-cities-seal-portal.pdf',
+          pdf: pdfUrl('indus-valley', 'twin-cities-seal-portal'),
           pages: pagesWithCover('./assets/indus-valley/twin-cities-seal-portal/cover.jpg', 'twin-cities-seal-portal', 22, 'indus-valley'),
         },
         {
@@ -272,7 +278,7 @@ const LIBRARY = {
           sequence: '第二卷',
           summary: '标准烧砖、网格街道、家用水井和覆盖排水沟，让孩子们看见城市规划怎样照顾公共卫生。',
           cover: './assets/indus-valley/brick-drain-city/cover.jpg',
-          pdf: './assets/indus-valley/pdf/brick-drain-city.pdf',
+          pdf: pdfUrl('indus-valley', 'brick-drain-city'),
           pages: pagesWithCover('./assets/indus-valley/brick-drain-city/cover.jpg', 'brick-drain-city', 22, 'indus-valley'),
         },
         {
@@ -281,7 +287,7 @@ const LIBRARY = {
           sequence: '第三卷',
           summary: '方形印章和印度河文字至今未被解读，孩子们学会区分\'证据\'与\'猜测\'。',
           cover: './assets/indus-valley/unread-seal-script/cover.jpg',
-          pdf: './assets/indus-valley/pdf/unread-seal-script.pdf',
+          pdf: pdfUrl('indus-valley', 'unread-seal-script'),
           pages: pagesWithCover('./assets/indus-valley/unread-seal-script/cover.jpg', 'unread-seal-script', 22, 'indus-valley'),
         },
         {
@@ -290,7 +296,7 @@ const LIBRARY = {
           sequence: '第四卷',
           summary: '标准砝码、度量衡和红玉髓串珠工坊，把贸易前的\'量一量\'变成可见的数学游戏。',
           cover: './assets/indus-valley/weights-bead-workshop/cover.jpg',
-          pdf: './assets/indus-valley/pdf/weights-bead-workshop.pdf',
+          pdf: pdfUrl('indus-valley', 'weights-bead-workshop'),
           pages: pagesWithCover('./assets/indus-valley/weights-bead-workshop/cover.jpg', 'weights-bead-workshop', 22, 'indus-valley'),
         },
         {
@@ -299,7 +305,7 @@ const LIBRARY = {
           sequence: '第五卷',
           summary: '从河港到海湾，孩子们追踪一枚单峰牛 / 独角兽印章怎样经过远途贸易来到两河的乌尔。',
           cover: './assets/indus-valley/sea-route-to-ur/cover.jpg',
-          pdf: './assets/indus-valley/pdf/sea-route-to-ur.pdf',
+          pdf: pdfUrl('indus-valley', 'sea-route-to-ur'),
           pages: pagesWithCover('./assets/indus-valley/sea-route-to-ur/cover.jpg', 'sea-route-to-ur', 22, 'indus-valley'),
         },
         {
@@ -308,7 +314,7 @@ const LIBRARY = {
           sequence: '第六卷',
           summary: '动物玩具、双轮小车、弹珠和跳格子游戏，让孩子们看见古城里的儿童也会玩、会想象、会学习。',
           cover: './assets/indus-valley/children-toys-cart/cover.jpg',
-          pdf: './assets/indus-valley/pdf/children-toys-cart.pdf',
+          pdf: pdfUrl('indus-valley', 'children-toys-cart'),
           pages: pagesWithCover('./assets/indus-valley/children-toys-cart/cover.jpg', 'children-toys-cart', 22, 'indus-valley'),
         },
         {
@@ -317,7 +323,7 @@ const LIBRARY = {
           sequence: '第七卷',
           summary: '印度河文明的衰落没有单一答案；河流改道、气候变化和城市网络改变，让人们把文化带向新的地方。',
           cover: './assets/indus-valley/river-changes-clue/cover.jpg',
-          pdf: './assets/indus-valley/pdf/river-changes-clue.pdf',
+          pdf: pdfUrl('indus-valley', 'river-changes-clue'),
           pages: pagesWithCover('./assets/indus-valley/river-changes-clue/cover.jpg', 'river-changes-clue', 23, 'indus-valley'),
         },
       ],
@@ -334,7 +340,7 @@ const LIBRARY = {
           sequence: '第一卷',
           summary: '孩子们再次穿越到古埃及，偶遇法老图特摩斯三世的大军、自我介绍后成为小谋士，在美吉多城下发现这是人类最早被详细记录下来的战役。',
           cover: './assets/ancient-wars/megiddo-first-record/cover.jpg',
-          pdf: './assets/ancient-wars/pdf/megiddo-first-record.pdf',
+          pdf: pdfUrl('ancient-wars', 'megiddo-first-record'),
           pages: pagesWithCover('./assets/ancient-wars/megiddo-first-record/cover.jpg', 'megiddo-first-record', 30, 'ancient-wars'),
         },
         {
@@ -343,7 +349,7 @@ const LIBRARY = {
           sequence: '第二卷',
           summary: '在埃及与赫梯的卡迭石之战后，孩子们帮忙抄写并传递人类已知最早的和平条约。',
           cover: './assets/ancient-wars/kadesh-first-treaty/cover.jpg',
-          pdf: './assets/ancient-wars/pdf/kadesh-first-treaty.pdf',
+          pdf: pdfUrl('ancient-wars', 'kadesh-first-treaty'),
           pages: pagesWithCover('./assets/ancient-wars/kadesh-first-treaty/cover.jpg', 'kadesh-first-treaty', 22, 'ancient-wars'),
         },
         {
@@ -352,7 +358,7 @@ const LIBRARY = {
           sequence: '第三卷',
           summary: '在传说中的特洛伊城下，孩子们看懂了那只大木马的计谋，也学会了不要轻易相信‘天上掉下来的礼物’。',
           cover: './assets/ancient-wars/trojan-horse/cover.jpg',
-          pdf: './assets/ancient-wars/pdf/trojan-horse.pdf',
+          pdf: pdfUrl('ancient-wars', 'trojan-horse'),
           pages: pagesWithCover('./assets/ancient-wars/trojan-horse/cover.jpg', 'trojan-horse', 24, 'ancient-wars'),
         },
         {
@@ -361,7 +367,7 @@ const LIBRARY = {
           sequence: '第四卷',
           summary: '在中国的牧野之战，孩子们既见证了周武王‘前徒倒戈’的真实胜利，又学会了分清《封神演义》里的哪吒、雷震子与历史上的吕尚、利簋。',
           cover: './assets/ancient-wars/muye-hearts/cover.jpg',
-          pdf: './assets/ancient-wars/pdf/muye-hearts.pdf',
+          pdf: pdfUrl('ancient-wars', 'muye-hearts'),
           pages: pagesWithCover('./assets/ancient-wars/muye-hearts/cover.jpg', 'muye-hearts', 30, 'ancient-wars'),
         },
         {
@@ -370,7 +376,7 @@ const LIBRARY = {
           sequence: '第五卷',
           summary: '在晋楚城濮之战，孩子们看晋文公‘退避三舍’守信用计，懂得守诺言也是一种智慧。',
           cover: './assets/ancient-wars/chengpu-retreat/cover.jpg',
-          pdf: './assets/ancient-wars/pdf/chengpu-retreat.pdf',
+          pdf: pdfUrl('ancient-wars', 'chengpu-retreat'),
           pages: pagesWithCover('./assets/ancient-wars/chengpu-retreat/cover.jpg', 'chengpu-retreat', 22, 'ancient-wars'),
         },
         {
@@ -379,7 +385,7 @@ const LIBRARY = {
           sequence: '第六卷',
           summary: '波斯王居鲁士兵不血刃拿下巴比伦，孩子们见识到聪明和宽容也能赢得胜利。',
           cover: './assets/ancient-wars/cyrus-babylon/cover.jpg',
-          pdf: './assets/ancient-wars/pdf/cyrus-babylon.pdf',
+          pdf: pdfUrl('ancient-wars', 'cyrus-babylon'),
           pages: pagesWithCover('./assets/ancient-wars/cyrus-babylon/cover.jpg', 'cyrus-babylon', 23, 'ancient-wars'),
         },
         {
@@ -388,7 +394,7 @@ const LIBRARY = {
           sequence: '第七卷',
           summary: '在希腊的马拉松平原，孩子们陪着报信的人长跑送捷报，知道了‘马拉松’长跑的由来。',
           cover: './assets/ancient-wars/marathon-runner/cover.jpg',
-          pdf: './assets/ancient-wars/pdf/marathon-runner.pdf',
+          pdf: pdfUrl('ancient-wars', 'marathon-runner'),
           pages: pagesWithCover('./assets/ancient-wars/marathon-runner/cover.jpg', 'marathon-runner', 22, 'ancient-wars'),
         },
         {
@@ -397,7 +403,7 @@ const LIBRARY = {
           sequence: '第八卷',
           summary: '在温泉关狭窄的山口，孩子们明白合适的地形能让少数人挡住大军，也读懂了勇气与代价。',
           cover: './assets/ancient-wars/thermopylae-pass/cover.jpg',
-          pdf: './assets/ancient-wars/pdf/thermopylae-pass.pdf',
+          pdf: pdfUrl('ancient-wars', 'thermopylae-pass'),
           pages: pagesWithCover('./assets/ancient-wars/thermopylae-pass/cover.jpg', 'thermopylae-pass', 22, 'ancient-wars'),
         },
         {
@@ -406,7 +412,7 @@ const LIBRARY = {
           sequence: '第九卷',
           summary: '在萨拉米斯海战，孩子们先帮雅典人把家人安全渡到岛上，再看地米斯托克利用狭窄的海湾以小胜大，懂得选对地方、齐心听信号、先护好家人，比力气大更重要。',
           cover: './assets/ancient-wars/salamis-strait/cover.jpg',
-          pdf: './assets/ancient-wars/pdf/salamis-strait.pdf',
+          pdf: pdfUrl('ancient-wars', 'salamis-strait'),
           pages: pagesWithCover('./assets/ancient-wars/salamis-strait/cover.jpg', 'salamis-strait', 22, 'ancient-wars'),
         },
         {
@@ -415,7 +421,7 @@ const LIBRARY = {
           sequence: '第十卷',
           summary: '孙膑‘围魏救赵’，孩子们学会遇到难题时换个角度，攻其必救。',
           cover: './assets/ancient-wars/guiling-rescue-zhao/cover.jpg',
-          pdf: './assets/ancient-wars/pdf/guiling-rescue-zhao.pdf',
+          pdf: pdfUrl('ancient-wars', 'guiling-rescue-zhao'),
           pages: pagesWithCover('./assets/ancient-wars/guiling-rescue-zhao/cover.jpg', 'guiling-rescue-zhao', 24, 'ancient-wars'),
         },
         {
@@ -424,7 +430,7 @@ const LIBRARY = {
           sequence: '第十一卷',
           summary: '在高加米拉，孩子们用天文知识安抚月食恐慌、看亚历山大用纪律和巧妙的队形以少胜多对阵庞大的波斯军，懂得配合比人多更重要；还认识了少年亚历山大与战后的希腊化文明交流。',
           cover: './assets/ancient-wars/gaugamela-formation/cover.jpg',
-          pdf: './assets/ancient-wars/pdf/gaugamela-formation.pdf',
+          pdf: pdfUrl('ancient-wars', 'gaugamela-formation'),
           pages: pagesWithCover('./assets/ancient-wars/gaugamela-formation/cover.jpg', 'gaugamela-formation', 26, 'ancient-wars'),
         },
         {
@@ -433,7 +439,7 @@ const LIBRARY = {
           sequence: '第十二卷',
           summary: '羯陵伽之战后，孩子们用‘三色陶片·安心角’帮救济长者倾听失去家园的人，也见证强大的阿育王看见痛苦后放下了刀。',
           cover: './assets/ancient-wars/kalinga-ashoka/cover.jpg',
-          pdf: './assets/ancient-wars/pdf/kalinga-ashoka.pdf',
+          pdf: pdfUrl('ancient-wars', 'kalinga-ashoka'),
           pages: pagesWithCover('./assets/ancient-wars/kalinga-ashoka/cover.jpg', 'kalinga-ashoka', 26, 'ancient-wars'),
         },
         {
@@ -442,7 +448,7 @@ const LIBRARY = {
           sequence: '第十三卷',
           summary: '孩子们先在邯郸听完璧归赵、将相和、马服君赵奢的故事，认识赵国群英，再到长平后方帮普通士兵写竹简家书，看到智慧、团结、实战经验与粮道人心如何决定一场战役。',
           cover: './assets/ancient-wars/changping-supply/cover.jpg',
-          pdf: './assets/ancient-wars/pdf/changping-supply.pdf',
+          pdf: pdfUrl('ancient-wars', 'changping-supply'),
           pages: pagesWithCover('./assets/ancient-wars/changping-supply/cover.jpg', 'changping-supply', 30, 'ancient-wars'),
         },
         {
@@ -451,7 +457,7 @@ const LIBRARY = {
           sequence: '第十四卷',
           summary: '在坎尼会战，孩子们看汉尼拔用‘新月阵’以少围多，惊叹于巧妙的战术设计。',
           cover: './assets/ancient-wars/cannae-crescent/cover.jpg',
-          pdf: './assets/ancient-wars/pdf/cannae-crescent.pdf',
+          pdf: pdfUrl('ancient-wars', 'cannae-crescent'),
           pages: pagesWithCover('./assets/ancient-wars/cannae-crescent/cover.jpg', 'cannae-crescent', 24, 'ancient-wars'),
         },
         {
@@ -662,7 +668,10 @@ function sendCacheUrlsToServiceWorker(urls) {
 }
 
 function sendBookToServiceWorker(book) {
-  sendCacheUrlsToServiceWorker([book.cover, ...book.pages, book.pdf].filter(Boolean));
+  // book.pdf is cross-origin now (it lives on the comic-pdf site), so it is
+  // deliberately not warmed: the SW skips cross-origin requests anyway, and
+  // pre-fetching a ~9 MB PDF nobody asked for would just waste iPad bandwidth.
+  sendCacheUrlsToServiceWorker([book.cover, ...book.pages].filter(Boolean));
 }
 
 function warmBookInBackground(book, startIndex = 0) {
