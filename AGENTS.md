@@ -100,6 +100,12 @@ az storage blob delete-batch --account-name comicreader199280 --auth-mode login 
 | origin（**仅 private link，公网 404**） | `https://comicreader199280.z7.web.core.windows.net/` |
 | 回源方式 | AFD shared private link（`groupId = web`） |
 | Automation Account | `comic-auto`（每小时跑 `Repair-StorageHealth`） |
+| 删除保护 | RG `comic` 上有 `CanNotDelete` 锁 `comic-protect` |
+
+> **注意锁**：RG 上有 `CanNotDelete` 锁。它只挡 ARM 删除操作，不影响部署、
+> blob 读写、Front Door purge、健康检查。如果确实需要删除某个 Azure 资源，
+> 先 `az lock delete --name comic-protect --resource-group comic`，**删完记得加回来**。
+> （撤下一本漫画走的是 blob 数据面 `delete-batch`，**不受这个锁影响**。）
 
 ## 关键运维约束
 
